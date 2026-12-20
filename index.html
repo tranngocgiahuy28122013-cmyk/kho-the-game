@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kho thẻ game</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033;background:#f3f5f9}
+*{box-sizing:border-box}body{margin:0;padding:18px}.wrap{max-width:980px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{margin:0;font-size:25px}.muted{color:#667085;font-size:13px}
+.card{background:white;border:1px solid #e4e7ec;border-radius:15px;padding:16px;margin:12px 0;box-shadow:0 3px 12px #1018280a}
+input,select,button{font:inherit;border-radius:9px;padding:11px;border:1px solid #d0d5dd;width:100%;min-width:0}
+button{background:#d92d20;color:white;border:0;font-weight:700;cursor:pointer}
+button.secondary{background:#344054}button.danger{background:#b42318}button:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{width:auto;flex:1}
+.tabs{display:flex;gap:8px;overflow:auto;margin:12px 0}.tabs button{white-space:nowrap;width:auto;background:#e4e7ec;color:#344054}.tabs button.active{background:#101828;color:white}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #eaecf0;vertical-align:top}th{color:#667085}
+.scroll{overflow:auto}.stat{font-size:24px;font-weight:800;margin-top:5px}.hidden{display:none!important}
+.notice{background:#fffaeb;border:1px solid #fedf89;padding:12px;border-radius:10px;font-size:13px;line-height:1.5}
+.ok{color:#067647}.err{color:#b42318}.small{font-size:12px}.pinbox{max-width:380px;margin:12vh auto}
+@media(max-width:600px){.grid{grid-template-columns:1fr}body{padding:12px}table{min-width:650px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><h1>🃏 Kho thẻ game</h1><div class="muted">Quản lý kho, bán thẻ và xem lịch sử</div></div><button id="logout" class="secondary hidden" style="width:auto">Khóa / đăng xuất</button></header>
+
+<section id="setup" class="card">
+<h3>Thiết lập Firebase</h3>
+<p class="muted">Điền cấu hình Web App trong Firebase Console → Project settings → Your apps.</p>
+<div class="grid">
+<input id="apiKey" placeholder="apiKey">
+<input id="authDomain" placeholder="authDomain">
+<input id="databaseURL" placeholder="databaseURL (Realtime Database URL)">
+<input id="projectId" placeholder="projectId">
+<input id="storageBucket" placeholder="storageBucket (nếu có)">
+<input id="messagingSenderId" placeholder="messagingSenderId (nếu có)">
+<input id="appId" placeholder="appId">
+</div>
+<p class="small muted">Cấu hình được lưu trên trình duyệt của thiết bị này, không phải mật khẩu.</p>
+<button id="connect">Lưu cấu hình và kết nối</button>
+<div id="setupMsg" class="small"></div>
+</section>
+
+<section id="pinScreen" class="card pinbox hidden">
+<h2 id="pinTitle">Tạo PIN quản trị</h2>
+<p class="muted">PIN gồm đúng 8 chữ số. PIN chỉ khóa giao diện trên thiết bị này.</p>
+<input id="pin" type="password" inputmode="numeric" maxlength="8" placeholder="Nhập PIN 8 số">
+<input id="pin2" type="password" inputmode="numeric" maxlength="8" placeholder="Nhập lại PIN" class="hidden" style="margin-top:9px">
+<button id="pinGo" style="margin-top:10px">Tiếp tục</button>
+<div id="pinMsg" class="small"></div>
+</section>
+
+<main id="app" class="hidden">
+<div class="notice" id="uidBox">Đang lấy UID...</div>
+<div class="tabs">
+<button class="active" data-tab="inventory">Kho thẻ</button>
+<button data-tab="add">Nhập thẻ</button>
+<button data-tab="history">Lịch sử bán</button>
+<button data-tab="stats">Thống kê</button>
+</div>
+
+<section id="inventory" class="tab card">
+<h3>Kho thẻ</h3>
+<div class="grid">
+<input id="search" placeholder="Tìm mã thẻ / serial / loại thẻ">
+<select id="filter"><option value="all">Tất cả trạng thái</option><option value="available">Còn hàng</option><option value="sold">Đã bán</option></select>
+</div>
+<div class="scroll"><table><thead><tr><th>Loại</th><th>Mệnh giá</th><th>Serial</th><th>Mã nạp</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="cardsBody"></tbody></table></div>
+</section>
+
+<section id="add" class="tab card hidden">
+<h3>Nhập thẻ mới</h3>
+<div class="grid">
+<select id="type"><option>VinaPhone</option><option>Viettel</option><option>Mobifone</option><option>Garena</option><option>Roblox</option><option>Khác</option></select>
+<select id="value"><option value="10000">10.000đ</option><option value="20000">20.000đ</option><option value="30000">30.000đ</option><option value="50000">50.000đ</option><option value="100000">100.000đ</option><option value="200000">200.000đ</option><option value="500000">500.000đ</option></select>
+<input id="serial" placeholder="Số serial">
+<input id="code" placeholder="Mã nạp">
+</div>
+<button id="addCard" style="margin-top:10px">Lưu thẻ vào kho</button>
+<div id="addMsg" class="small"></div>
+</section>
+
+<section id="history" class="tab card hidden">
+<h3>Lịch sử bán thẻ</h3>
+<div class="scroll"><table><thead><tr><th>Thời gian</th><th>Loại</th><th>Mệnh giá</th><th>Serial</th><th>Ghi chú</th></tr></thead><tbody id="salesBody"></tbody></table></div>
+</section>
+
+<section id="stats" class="tab card hidden">
+<h3>Thống kê</h3>
+<div class="grid">
+<div class="card"><div class="muted">Thẻ còn kho</div><div class="stat" id="countStock">0</div></div>
+<div class="card"><div class="muted">Thẻ đã bán</div><div class="stat" id="countSold">0</div></div>
+<div class="card"><div class="muted">Tổng mệnh giá đã bán</div><div class="stat" id="totalSold">0đ</div></div>
+</div>
+</section>
+</main>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let db,auth,uid,cards={},sales={};
+const cfgKeys=['apiKey','authDomain','databaseURL','projectId','storageBucket','messagingSenderId','appId'];
+function money(n){return Number(n||0).toLocaleString('vi-VN')+'đ'}
+function msg(id,s,ok=false){$(id).textContent=s;$(id).className='small '+(ok?'ok':'err')}
+function showPin(create){$('setup').classList.add('hidden');$('pinScreen').classList.remove('hidden');$('pin2').classList.toggle('hidden',!create);$('pinTitle').textContent=create?'Tạo PIN quản trị':'Nhập PIN để mở kho';$('pinGo').textContent=create?'Lưu PIN':'Mở kho';$('pin').value='';$('pin2').value='';$('pinMsg').textContent='';$('pinGo').dataset.create=create?'1':'0'}
+function lockApp(){$('app').classList.add('hidden');$('logout').classList.add('hidden');if(localStorage.getItem('store_pin_hash'))showPin(false);else showPin(true)}
+async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function render(){
+ const arr=Object.entries(cards).map(([id,c])=>({id,...c}));
+ const q=$('search').value.toLowerCase(),f=$('filter').value;
+ $('cardsBody').innerHTML='';
+ arr.filter(c=>(f==='all'||c.status===f)&&[c.type,c.serial,c.code].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)).forEach(c=>{
+  const tr=document.createElement('tr');
+  const td=(v)=>{let e=document.createElement('td');e.textContent=v;tr.appendChild(e);return e};
+  td(c.type);td(money(c.value));td(c.serial);td(c.status==='sold'?'Đã bán':'Còn hàng');
+  const codeCell=tr.children[3];codeCell.textContent=c.status==='available'?'••••••••':(c.code||'');
+  const act=td('');
+  if(c.status==='available'){
+   let b=document.createElement('button');b.textContent='Bán / hiện mã';b.onclick=()=>sell(c.id);act.appendChild(b);
+   let d=document.createElement('button');d.textContent='Xóa';d.className='danger';d.style.marginTop='5px';d.onclick=()=>deleteCard(c.id);act.appendChild(d);
+  }else act.textContent='Đã bán';
+  $('cardsBody').appendChild(tr);
+ });
+ $('salesBody').innerHTML='';
+ const sold=Object.values(sales).sort((a,b)=>(b.soldAt||0)-(a.soldAt||0));
+ sold.forEach(s=>{let tr=document.createElement('tr');[new Date(s.soldAt).toLocaleString('vi-VN'),s.type,money(s.value),s.serial,s.note||''].forEach(v=>{let td=document.createElement('td');td.textContent=v;tr.appendChild(td)});$('salesBody').appendChild(tr)});
+ $('countStock').textContent=arr.filter(c=>c.status==='available').length;
+ $('countSold').textContent=arr.filter(c=>c.status==='sold').length;
+ $('totalSold').textContent=money(sold.reduce((a,s)=>a+Number(s.value||0),0));
+}
+async function sell(id){
+ const c=cards[id];if(!c||c.status!=='available')return alert('Thẻ này không còn trong kho.');
+ if(!confirm(`Xác nhận bán ${c.type} ${money(c.value)}?\nMã nạp sẽ hiện sau khi bán.`))return;
+ const saleId=db.ref('sales').push().key,now=Date.now();
+ const updates={};
+ updates['cards/'+id+'/status']='sold';updates['cards/'+id+'/soldAt']=now;
+ updates['sales/'+saleId]={cardId:id,type:c.type,value:c.value,serial:c.serial,code:c.code,soldAt:now,note:'Đã bán'};
+ try{await db.ref().update(updates);alert('Mã nạp: '+c.code+'\nSerial: '+c.serial+'\nHãy gửi mã đúng cho khách.');}
+ catch(e){alert('Không bán được: '+e.message)}
+}
+async function deleteCard(id){if(!confirm('Xóa thẻ này khỏi kho?'))return;try{await db.ref('cards/'+id).remove()}catch(e){alert(e.message)}}
+async function connect(config){
+ try{
+  if(!firebase.apps.length)firebase.initializeApp(config);
+  auth=firebase.auth();db=firebase.database();
+  await auth.signInAnonymously();uid=auth.currentUser.uid;
+  $('uidBox').textContent='UID thiết bị quản trị: '+uid+' | Hãy thêm admins/'+uid+' = true trong Realtime Database.';
+  $('setup').classList.add('hidden');
+  const pin=localStorage.getItem('store_pin_hash');showPin(!pin);
+ }catch(e){$('setup').classList.remove('hidden');msg('setupMsg','Lỗi kết nối: '+e.message)}
+}
+$('connect').onclick=()=>{
+ const c={};cfgKeys.forEach(k=>c[k]=$(k).value.trim());
+ if(cfgKeys.slice(0,4).some(k=>!c[k]))return msg('setupMsg','Hãy điền apiKey, authDomain, databaseURL và projectId.');
+ localStorage.setItem('store_firebase_config',JSON.stringify(c));connect(c);
+};
+const saved=localStorage.getItem('store_firebase_config');
+if(saved){try{const c=JSON.parse(saved);cfgKeys.forEach(k=>$(k).value=c[k]||'');connect(c)}catch(e){}}
+$('pinGo').onclick=async()=>{
+ const p=$('pin').value;
+ if(!/^\d{8}$/.test(p))return msg('pinMsg','PIN phải gồm đúng 8 chữ số.');
+ const h=await hash(p);
+ if($('pinGo').dataset.create==='1'){
+  if(p!==$('pin2').value)return msg('pinMsg','Hai lần nhập PIN chưa khớp.');
+  localStorage.setItem('store_pin_hash',h);openApp();
+ }else if(h===localStorage.getItem('store_pin_hash'))openApp();
+ else msg('pinMsg','PIN không đúng.');
+};
+function openApp(){
+ $('pinScreen').classList.add('hidden');$('app').classList.remove('hidden');$('logout').classList.remove('hidden');
+ db.ref('cards').on('value',s=>{cards=s.val()||{};render()});
+ db.ref('sales').on('value',s=>{sales=s.val()||{};render()});
+}
+$('logout').onclick=()=>{if(db){db.ref('cards').off();db.ref('sales').off()}lockApp()};
+$('addCard').onclick=async()=>{
+ const type=$('type').value,value=Number($('value').value),serial=$('serial').value.trim(),code=$('code').value.trim();
+ if(!serial||!code)return msg('addMsg','Nhập đủ serial và mã nạp.');
+ if(Object.values(cards).some(c=>c.serial===serial))return msg('addMsg','Serial này đã có trong kho.');
+ try{await db.ref('cards').push({type,value,serial,code,status:'available',createdAt:Date.now()});$('serial').value='';$('code').value='';msg('addMsg','Đã lưu thẻ vào Firebase.',true)}
+ catch(e){msg('addMsg','Lỗi: '+e.message)}
+};
+$('search').oninput=render;$('filter').onchange=render;
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab))});
+</script>
+</body></html>
