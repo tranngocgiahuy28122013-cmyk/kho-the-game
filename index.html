@@ -132,6 +132,7 @@ function render(){
  $('salesBody').innerHTML='';
  const sold=Object.values(sales).sort((a,b)=>(b.soldAt||0)-(a.soldAt||0));
  sold.forEach(s=>{let tr=document.createElement('tr');[new Date(s.soldAt).toLocaleString('vi-VN'),s.type,money(s.value),s.serial,s.note||''].forEach(v=>{let td=document.createElement('td');td.textContent=v;tr.appendChild(td)});$('salesBody').appendChild(tr)});
+
  $('countStock').textContent=arr.filter(c=>c.status==='available').length;
  $('countSold').textContent=arr.filter(c=>c.status==='sold').length;
  $('totalSold').textContent=money(sold.reduce((a,s)=>a+Number(s.value||0),0));
@@ -189,5 +190,13 @@ $('addCard').onclick=async()=>{
 };
 $('search').oninput=render;$('filter').onchange=render;
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab))});
+ <script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js")
+      .catch(error => console.error("SW registration failed:", error));
+  });
+}
 </script>
-</body></html>
+</body>
+</html>
