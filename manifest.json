@@ -1,6 +1,7 @@
 {
   "name": "Kho Thẻ Game",
   "short_name": "Kho Thẻ",
+  "description": "Quản lý kho thẻ game, bán thẻ và xem lịch sử",
   "start_url": "/kho-the-game/",
   "scope": "/kho-the-game/",
   "display": "standalone",
@@ -9,6 +10,12 @@
   "icons": [
     {
       "src": "/kho-the-game/file_00000000b6f4820790062b8dfe2ab989.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/kho-the-game/file_00000000b6f4820790062b8dfe2ab989.png",
+      "sizes": "512x512",
       "type": "image/png"
     }
   ]
