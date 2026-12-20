@@ -25,7 +25,7 @@ textarea{resize:vertical}
 button{background:#d92d20;color:white;border:0;font-weight:700;cursor:pointer}
 button.secondary{background:#344054}
 button.danger{background:#b42318}
-button:disabled{opacity:.5}
+button:disabled{opacity:.5;cursor:not-allowed}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0 8px}
 .tabs button{padding:12px 4px;font-size:13px;background:#e4e7ec;color:#344054}
@@ -45,6 +45,13 @@ th{color:#667085}
 .small{font-size:12px}
 .pinbox{max-width:380px;margin:12vh auto}
 .home-title{font-size:17px;font-weight:700;margin-bottom:10px}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:15px;z-index:9999}
+.modal-box{background:white;width:100%;max-width:440px;padding:18px;border-radius:16px;max-height:90vh;overflow:auto}
+.copy-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin:7px 0 12px}
+.copy-row input{background:#f2f4f7}
+.copy-row button{width:auto;white-space:nowrap}
+.copy-label{font-size:12px;color:#667085}
+.modal-actions{display:grid;gap:8px;margin-top:14px}
 @media(max-width:600px){
 .grid{grid-template-columns:1fr}
 body{padding:10px}
@@ -95,7 +102,6 @@ table{min-width:650px}
 
 <div class="notice" id="uidBox">Đang lấy UID...</div>
 
-<!-- MENU CHÍNH -->
 <div class="tabs">
 <button class="active" data-menu="home">🏠 Trang chủ</button>
 <button data-menu="stock">📦 Kho hàng</button>
@@ -103,7 +109,6 @@ table{min-width:650px}
 <button data-menu="history">📜 Lịch sử</button>
 </div>
 
-<!-- MENU CON -->
 <div id="sub-stock" class="subtabs hidden">
 <button class="active" data-tab="inventory">Kho thẻ</button>
 <button data-tab="accounts">Kho acc</button>
@@ -114,7 +119,6 @@ table{min-width:650px}
 <button data-tab="addAccount">Nhập acc</button>
 </div>
 
-<!-- TRANG CHỦ -->
 <section id="stats" class="tab card">
 <div class="home-title">📊 Tổng quan cửa hàng</div>
 <div class="grid">
@@ -145,7 +149,6 @@ table{min-width:650px}
 </div>
 </section>
 
-<!-- KHO THẺ -->
 <section id="inventory" class="tab card hidden">
 <h3>📦 Kho thẻ</h3>
 <div class="grid">
@@ -166,7 +169,6 @@ table{min-width:650px}
 </div>
 </section>
 
-<!-- NHẬP THẺ -->
 <section id="add" class="tab card hidden">
 <h3>➕ Nhập thẻ mới</h3>
 <div class="grid">
@@ -194,7 +196,6 @@ table{min-width:650px}
 <div id="addMsg" class="small"></div>
 </section>
 
-<!-- KHO ACC -->
 <section id="accounts" class="tab card hidden">
 <h3>🎮 Kho acc</h3>
 <div class="grid">
@@ -215,7 +216,6 @@ table{min-width:650px}
 </div>
 </section>
 
-<!-- NHẬP ACC -->
 <section id="addAccount" class="tab card hidden">
 <h3>➕ Nhập acc mới</h3>
 <div class="grid">
@@ -234,7 +234,6 @@ table{min-width:650px}
 <div id="accountMsg" class="small"></div>
 </section>
 
-<!-- LỊCH SỬ -->
 <section id="history" class="tab card hidden">
 <h3>📜 Lịch sử bán thẻ</h3>
 <div class="scroll">
@@ -260,14 +259,33 @@ table{min-width:650px}
 </main>
 </div>
 
+<div id="saleModal" class="modal hidden">
+<div class="modal-box">
+<h3 id="saleTitle">Thông tin đơn hàng</h3>
+<div id="saleDetails"></div>
+<div class="modal-actions">
+<button id="copyAll" class="secondary">📋 Sao chép toàn bộ</button>
+<button id="confirmSale">✅ Xác nhận đã bán</button>
+<button id="closeSale" class="secondary">Đóng lại</button>
+</div>
+<p class="muted small">Đóng bảng này sẽ không làm thay đổi kho hàng. Chỉ xác nhận bán sau khi đã hoàn tất giao dịch.</p>
+</div>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
 
 <script>
 const $=id=>document.getElementById(id);
-let db,auth,uid,cards={},sales={},accounts={},accountSales={};
-const cfgKeys=['apiKey','authDomain','databaseURL','projectId','storageBucket','messagingSenderId','appId'];
+let db,auth,uid;
+let cards={},sales={},accounts={},accountSales={};
+let pendingSale=null;
+
+const cfgKeys=[
+'apiKey','authDomain','databaseURL','projectId',
+'storageBucket','messagingSenderId','appId'
+];
 
 function money(n){
 return Number(n||0).toLocaleString('vi-VN')+'đ';
@@ -302,42 +320,220 @@ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
 return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 
+async function copyText(value){
+try{
+if(navigator.clipboard&&window.isSecureContext){
+await navigator.clipboard.writeText(String(value??''));
+}else{
+const input=document.createElement('textarea');
+input.value=String(value??'');
+input.style.position='fixed';
+input.style.opacity='0';
+document.body.appendChild(input);
+input.select();
+const success=document.execCommand('copy');
+input.remove();
+if(!success)throw new Error('Copy failed');
+}
+alert('Đã sao chép!');
+}catch(e){
+alert('Không sao chép tự động được. Ông hãy nhấn giữ nội dung để sao chép thủ công.');
+}
+}
+
+function addCopyField(label,value){
+const title=document.createElement('div');
+title.className='copy-label';
+title.textContent=label;
+
+const row=document.createElement('div');
+row.className='copy-row';
+
+const input=document.createElement('input');
+input.readOnly=true;
+input.value=String(value??'');
+
+const button=document.createElement('button');
+button.textContent='Copy';
+button.onclick=()=>copyText(value??'');
+
+row.append(input,button);
+$('saleDetails').append(title,row);
+}
+
+function closeSaleModal(){
+$('saleModal').classList.add('hidden');
+pendingSale=null;
+$('confirmSale').disabled=false;
+$('confirmSale').textContent='✅ Xác nhận đã bán';
+}
+
+function openSaleModal(type,id){
+let data;
+
+if(type==='card'){
+data=cards[id];
+
+if(!data||data.status!=='available'){
+return alert('Thẻ này không còn trong kho.');
+}
+
+$('saleTitle').textContent='📱 Thông tin thẻ bán';
+$('saleDetails').innerHTML='';
+
+addCopyField('Nhà mạng / loại thẻ',data.type);
+addCopyField('Mệnh giá',money(data.value));
+addCopyField('Mã nạp',data.code);
+addCopyField('Số serial',data.serial);
+
+pendingSale={type,id,data};
+
+$('copyAll').onclick=()=>copyText(
+`Loại thẻ: ${data.type}\nMệnh giá: ${money(data.value)}\nMã nạp: ${data.code}\nSerial: ${data.serial}`
+);
+
+}else{
+data=accounts[id];
+
+if(!data||data.status!=='available'){
+return alert('Acc này không còn trong kho.');
+}
+
+$('saleTitle').textContent='🎮 Thông tin acc bán';
+$('saleDetails').innerHTML='';
+
+addCopyField('Game',data.game);
+addCopyField('Tên acc',data.name);
+addCopyField('Giá',money(data.price));
+addCopyField('Tên đăng nhập',data.username);
+addCopyField('Mật khẩu',data.password);
+addCopyField('Thông tin',data.info||'Không có');
+
+pendingSale={type,id,data};
+
+$('copyAll').onclick=()=>copyText(
+`Game: ${data.game}\nTên acc: ${data.name}\nGiá: ${money(data.price)}\nTên đăng nhập: ${data.username}\nMật khẩu: ${data.password}\nThông tin: ${data.info||'Không có'}`
+);
+}
+
+$('saleModal').classList.remove('hidden');
+}
+
+async function confirmPendingSale(){
+if(!pendingSale)return;
+
+const {type,id,data}=pendingSale;
+
+if(!confirm('Ông đã gửi thông tin cho khách và nhận đủ tiền chưa?'))return;
+
+$('confirmSale').disabled=true;
+$('confirmSale').textContent='Đang xử lý...';
+
+try{
+const path=type==='card'?'sales':'accountSales';
+const saleId=db.ref(path).push().key;
+const now=Date.now();
+const updates={};
+
+if(type==='card'){
+updates['cards/'+id+'/status']='sold';
+updates['cards/'+id+'/soldAt']=now;
+
+updates['sales/'+saleId]={
+cardId:id,
+type:data.type,
+value:data.value,
+serial:data.serial,
+code:data.code,
+soldAt:now,
+note:'Đã bán'
+};
+
+}else{
+updates['accounts/'+id+'/status']='sold';
+updates['accounts/'+id+'/soldAt']=now;
+
+updates['accountSales/'+saleId]={
+accountId:id,
+game:data.game,
+name:data.name,
+price:data.price,
+username:data.username,
+password:data.password,
+info:data.info||'',
+soldAt:now
+};
+}
+
+await db.ref().update(updates);
+
+closeSaleModal();
+alert('Đã xác nhận bán thành công!');
+render();
+
+}catch(e){
+alert('Lỗi khi xác nhận bán: '+e.message);
+$('confirmSale').disabled=false;
+$('confirmSale').textContent='✅ Xác nhận đã bán';
+}
+}
+
+$('copyAll').onclick=()=>{};
+$('confirmSale').onclick=confirmPendingSale;
+$('closeSale').onclick=closeSaleModal;
+
+$('saleModal').addEventListener('click',e=>{
+if(e.target===$('saleModal'))closeSaleModal();
+});
+
 function render(){
 const arr=Object.entries(cards).map(([id,c])=>({id,...c}));
 const q=$('search').value.toLowerCase();
 const f=$('filter').value;
 $('cardsBody').innerHTML='';
 
-arr.filter(c=>(f==='all'||c.status===f)&&[c.type,c.serial,c.code].join(' ').toLowerCase().includes(q))
+arr.filter(c=>
+(f==='all'||c.status===f)&&
+[c.type,c.serial,c.code].join(' ').toLowerCase().includes(q)
+)
 .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))
 .forEach(c=>{
 const tr=document.createElement('tr');
+
 const td=v=>{
-let e=document.createElement('td');
+const e=document.createElement('td');
 e.textContent=v;
 tr.appendChild(e);
 return e;
 };
+
 td(c.type);
 td(money(c.value));
 td(c.serial);
 td(c.status==='available'?'••••••••':(c.code||''));
 td(c.status==='sold'?'Đã bán':'Còn hàng');
+
 const act=td('');
+
 if(c.status==='available'){
-let b=document.createElement('button');
+const b=document.createElement('button');
 b.textContent='Chốt đơn';
-b.onclick=()=>sell(c.id);
+b.onclick=()=>openSaleModal('card',c.id);
 act.appendChild(b);
-let d=document.createElement('button');
+
+const d=document.createElement('button');
 d.textContent='Xóa';
 d.className='danger';
 d.style.marginTop='5px';
 d.onclick=()=>deleteCard(c.id);
 act.appendChild(d);
-}else act.textContent='Đã bán';
+}else{
+act.textContent='Đã bán';
+}
+
 $('cardsBody').appendChild(tr);
 });
+
 renderAccounts();
 renderHistory();
 renderStats();
@@ -349,57 +545,90 @@ const q=$('accountSearch').value.toLowerCase();
 const f=$('accountFilter').value;
 $('accountsBody').innerHTML='';
 
-arr.filter(a=>(f==='all'||a.status===f)&&[a.game,a.name].join(' ').toLowerCase().includes(q))
+arr.filter(a=>
+(f==='all'||a.status===f)&&
+[a.game,a.name].join(' ').toLowerCase().includes(q)
+)
 .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))
 .forEach(a=>{
 const tr=document.createElement('tr');
+
 const td=v=>{
-let e=document.createElement('td');
+const e=document.createElement('td');
 e.textContent=v;
 tr.appendChild(e);
 return e;
 };
+
 td(a.game);
 td(a.name);
 td(money(a.price));
 td(a.status==='sold'?'Đã bán':'Còn hàng');
+
 const act=td('');
+
 if(a.status==='available'){
 const b=document.createElement('button');
 b.textContent='Chốt đơn';
-b.onclick=()=>sellAccount(a.id);
+b.onclick=()=>openSaleModal('account',a.id);
 act.appendChild(b);
+
 const d=document.createElement('button');
 d.textContent='Xóa';
 d.className='danger';
 d.style.marginTop='5px';
 d.onclick=()=>deleteAccount(a.id);
 act.appendChild(d);
-}else act.textContent='Đã bán';
+}else{
+act.textContent='Đã bán';
+}
+
 $('accountsBody').appendChild(tr);
 });
 }
 
 function renderHistory(){
 $('salesBody').innerHTML='';
-Object.values(sales).sort((a,b)=>(b.soldAt||0)-(a.soldAt||0)).forEach(s=>{
-let tr=document.createElement('tr');
-[new Date(s.soldAt).toLocaleString('vi-VN'),s.type,money(s.value),s.serial,s.note||''].forEach(v=>{
-let td=document.createElement('td');
+
+Object.values(sales)
+.sort((a,b)=>(b.soldAt||0)-(a.soldAt||0))
+.forEach(s=>{
+const tr=document.createElement('tr');
+
+[
+new Date(s.soldAt).toLocaleString('vi-VN'),
+s.type,
+money(s.value),
+s.serial,
+s.note||''
+].forEach(v=>{
+const td=document.createElement('td');
 td.textContent=v;
 tr.appendChild(td);
 });
+
 $('salesBody').appendChild(tr);
 });
 
 $('accountSalesBody').innerHTML='';
-Object.values(accountSales).sort((a,b)=>(b.soldAt||0)-(a.soldAt||0)).forEach(s=>{
-let tr=document.createElement('tr');
-[new Date(s.soldAt).toLocaleString('vi-VN'),s.game,s.name,money(s.price),'Đã bán'].forEach(v=>{
-let td=document.createElement('td');
+
+Object.values(accountSales)
+.sort((a,b)=>(b.soldAt||0)-(a.soldAt||0))
+.forEach(s=>{
+const tr=document.createElement('tr');
+
+[
+new Date(s.soldAt).toLocaleString('vi-VN'),
+s.game,
+s.name,
+money(s.price),
+'Đã bán'
+].forEach(v=>{
+const td=document.createElement('td');
 td.textContent=v;
 tr.appendChild(td);
 });
+
 $('accountSalesBody').appendChild(tr);
 });
 }
@@ -418,33 +647,24 @@ $('totalSold').textContent=money(sold.reduce((a,s)=>a+Number(s.value||0),0));
 $('totalAccSold').textContent=money(accSold.reduce((a,s)=>a+Number(s.price||0),0));
 }
 
-async function sell(id){
-const c=cards[id];
-if(!c||c.status!=='available')return alert('Thẻ này không còn trong kho.');
-if(!confirm(`Xác nhận bán ${c.type} ${money(c.value)}?\nMã nạp sẽ hiện sau khi bán.`))return;
-
-const saleId=db.ref('sales').push().key;
-const now=Date.now();
-const updates={};
-updates['cards/'+id+'/status']='sold';
-updates['cards/'+id+'/soldAt']=now;
-updates['sales/'+saleId]={
-cardId:id,type:c.type,value:c.value,
-serial:c.serial,code:c.code,soldAt:now,note:'Đã bán'
-};
-
-try{
-await db.ref().update(updates);
-alert('Mã nạp: '+c.code+'\nSerial: '+c.serial+'\nHãy gửi mã đúng cho khách.');
-}catch(e){
-alert('Không bán được: '+e.message);
-}
-}
-
 async function deleteCard(id){
 if(!confirm('Xóa thẻ này khỏi kho?'))return;
-try{await db.ref('cards/'+id).remove();}
-catch(e){alert(e.message);}
+
+try{
+await db.ref('cards/'+id).remove();
+}catch(e){
+alert('Không xóa được: '+e.message);
+}
+}
+
+async function deleteAccount(id){
+if(!confirm('Xóa acc này khỏi kho?'))return;
+
+try{
+await db.ref('accounts/'+id).remove();
+}catch(e){
+alert('Không xóa được: '+e.message);
+}
 }
 
 async function addAccount(){
@@ -455,61 +675,53 @@ const username=$('accUsername').value.trim();
 const password=$('accPassword').value;
 const info=$('accInfo').value.trim();
 
-if(!name||!price||!username||!password)
+if(!name||!price||!username||!password){
 return msg('accountMsg','Nhập đủ tên acc, giá, tên đăng nhập và mật khẩu.');
+}
+
+if(price<=0){
+return msg('accountMsg','Giá bán phải lớn hơn 0.');
+}
 
 try{
 await db.ref('accounts').push({
 game,name,price,username,password,info,
-status:'available',createdAt:Date.now()
+status:'available',
+createdAt:Date.now()
 });
-['accName','accPrice','accUsername','accPassword','accInfo'].forEach(id=>$(id).value='');
+
+['accName','accPrice','accUsername','accPassword','accInfo']
+.forEach(id=>$(id).value='');
+
 msg('accountMsg','Đã lưu acc vào kho.',true);
+
 }catch(e){
 msg('accountMsg','Lỗi: '+e.message);
 }
 }
 
-async function sellAccount(id){
-const a=accounts[id];
-if(!a||a.status!=='available')return alert('Acc này không còn trong kho.');
-if(!confirm(`Xác nhận chốt đơn ${a.game}: ${a.name} giá ${money(a.price)}?\nChỉ xác nhận sau khi đã nhận tiền.`))return;
-
-const saleId=db.ref('accountSales').push().key;
-const now=Date.now();
-const updates={};
-updates['accounts/'+id+'/status']='sold';
-updates['accounts/'+id+'/soldAt']=now;
-updates['accountSales/'+saleId]={
-accountId:id,game:a.game,name:a.name,price:a.price,
-username:a.username,password:a.password,info:a.info||'',soldAt:now
-};
-
-try{
-await db.ref().update(updates);
-alert('ACC ĐÃ BÁN\nTên đăng nhập: '+a.username+'\nMật khẩu: '+a.password+'\nThông tin: '+(a.info||'Không có'));
-}catch(e){
-alert('Không chốt được: '+e.message);
-}
-}
-
-async function deleteAccount(id){
-if(!confirm('Xóa acc này khỏi kho?'))return;
-try{await db.ref('accounts/'+id).remove();}
-catch(e){alert(e.message);}
-}
-
 async function connect(config){
 try{
-if(!firebase.apps.length)firebase.initializeApp(config);
+if(!firebase.apps.length){
+firebase.initializeApp(config);
+}
+
 auth=firebase.auth();
 db=firebase.database();
+
 await auth.signInAnonymously();
+
 uid=auth.currentUser.uid;
-$('uidBox').textContent='UID thiết bị quản trị: '+uid+' | Hãy thêm admins/'+uid+' = true trong Realtime Database.';
+
+$('uidBox').textContent=
+'UID thiết bị quản trị: '+uid+
+' | Hãy thêm admins/'+uid+' = true trong Realtime Database.';
+
 $('setup').classList.add('hidden');
+
 const pin=localStorage.getItem('store_pin_hash');
 showPin(!pin);
+
 }catch(e){
 $('setup').classList.remove('hidden');
 msg('setupMsg','Lỗi kết nối: '+e.message);
@@ -519,32 +731,47 @@ msg('setupMsg','Lỗi kết nối: '+e.message);
 $('connect').onclick=()=>{
 const c={};
 cfgKeys.forEach(k=>c[k]=$(k).value.trim());
-if(cfgKeys.slice(0,4).some(k=>!c[k]))
+
+if(cfgKeys.slice(0,4).some(k=>!c[k])){
 return msg('setupMsg','Hãy điền apiKey, authDomain, databaseURL và projectId.');
+}
+
 localStorage.setItem('store_firebase_config',JSON.stringify(c));
 connect(c);
 };
 
 const saved=localStorage.getItem('store_firebase_config');
+
 if(saved){
 try{
 const c=JSON.parse(saved);
 cfgKeys.forEach(k=>$(k).value=c[k]||'');
 connect(c);
-}catch(e){}
+}catch(e){
+console.error(e);
+}
 }
 
 $('pinGo').onclick=async()=>{
 const p=$('pin').value;
-if(!/^\d{8}$/.test(p))return msg('pinMsg','PIN phải gồm đúng 8 chữ số.');
+
+if(!/^\d{8}$/.test(p)){
+return msg('pinMsg','PIN phải gồm đúng 8 chữ số.');
+}
+
 const h=await hash(p);
 
 if($('pinGo').dataset.create==='1'){
-if(p!==$('pin2').value)return msg('pinMsg','Hai lần nhập PIN chưa khớp.');
+if(p!==$('pin2').value){
+return msg('pinMsg','Hai lần nhập PIN chưa khớp.');
+}
+
 localStorage.setItem('store_pin_hash',h);
 openApp();
+
 }else if(h===localStorage.getItem('store_pin_hash')){
 openApp();
+
 }else{
 msg('pinMsg','PIN không đúng.');
 }
@@ -555,18 +782,35 @@ $('pinScreen').classList.add('hidden');
 $('app').classList.remove('hidden');
 $('logout').classList.remove('hidden');
 
-db.ref('cards').on('value',s=>{cards=s.val()||{};render();});
-db.ref('sales').on('value',s=>{sales=s.val()||{};render();});
-db.ref('accounts').on('value',s=>{accounts=s.val()||{};render();});
-db.ref('accountSales').on('value',s=>{accountSales=s.val()||{};render();});
+db.ref('cards').on('value',s=>{
+cards=s.val()||{};
+render();
+});
+
+db.ref('sales').on('value',s=>{
+sales=s.val()||{};
+render();
+});
+
+db.ref('accounts').on('value',s=>{
+accounts=s.val()||{};
+render();
+});
+
+db.ref('accountSales').on('value',s=>{
+accountSales=s.val()||{};
+render();
+});
 
 showMenu('home');
 }
 
 $('logout').onclick=()=>{
 if(db){
-['cards','sales','accounts','accountSales'].forEach(path=>db.ref(path).off());
+['cards','sales','accounts','accountSales']
+.forEach(path=>db.ref(path).off());
 }
+closeSaleModal();
 lockApp();
 };
 
@@ -576,23 +820,33 @@ const value=Number($('value').value);
 const serial=$('serial').value.trim();
 const code=$('code').value.trim();
 
-if(!serial||!code)return msg('addMsg','Nhập đủ serial và mã nạp.');
-if(Object.values(cards).some(c=>c.serial===serial))
+if(!serial||!code){
+return msg('addMsg','Nhập đủ serial và mã nạp.');
+}
+
+if(Object.values(cards).some(c=>c.serial===serial)){
 return msg('addMsg','Serial này đã có trong kho.');
+}
 
 try{
 await db.ref('cards').push({
-type,value,serial,code,status:'available',createdAt:Date.now()
+type,value,serial,code,
+status:'available',
+createdAt:Date.now()
 });
+
 $('serial').value='';
 $('code').value='';
+
 msg('addMsg','Đã lưu thẻ vào Firebase.',true);
+
 }catch(e){
 msg('addMsg','Lỗi: '+e.message);
 }
 };
 
 $('addAccountBtn').onclick=addAccount;
+
 $('search').oninput=render;
 $('filter').onchange=render;
 $('accountSearch').oninput=renderAccounts;
@@ -602,6 +856,7 @@ function showTab(id){
 document.querySelectorAll('.tab').forEach(x=>{
 x.classList.toggle('hidden',x.id!==id);
 });
+
 document.querySelectorAll('[data-tab]').forEach(x=>{
 x.classList.toggle('active',x.dataset.tab===id);
 });
@@ -631,10 +886,10 @@ b.onclick=()=>showTab(b.dataset.tab);
 </script>
 
 <script>
-if("serviceWorker" in navigator){
-window.addEventListener("load",()=>{
-navigator.serviceWorker.register("/kho-the-game/sw.js")
-.catch(error=>console.error("SW registration failed:",error));
+if('serviceWorker' in navigator){
+window.addEventListener('load',()=>{
+navigator.serviceWorker.register('/kho-the-game/sw.js')
+.catch(error=>console.error('SW registration failed:',error));
 });
 }
 </script>
