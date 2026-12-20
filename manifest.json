@@ -1,0 +1,10 @@
+
+{
+  "name": "Kho Thẻ Game",
+  "short_name": "Kho Thẻ",
+  "start_url": "/kho-the-game/",
+  "scope": "/kho-the-game/",
+  "display": "standalone",
+  "background_color": "#120000",
+  "theme_color": "#d90000"
+}
