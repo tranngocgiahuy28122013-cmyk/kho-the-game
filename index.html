@@ -4,9 +4,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#d90000">
 <title>Kho Thẻ Game</title>
+
+<link rel="manifest" href="/kho-the-game/manifest.json">
+<link rel="icon" type="image/png" href="/kho-the-game/file_00000000b6f4820790062b8dfe2ab989.png">
+<link rel="apple-touch-icon" href="/kho-the-game/file_00000000b6f4820790062b8dfe2ab989.png">
+<meta name="theme-color" content="#d90000">
+
 <style>
 :root{font-family:Arial,sans-serif;color:#172033;background:#f3f5f9}
 *{box-sizing:border-box}
@@ -22,8 +26,6 @@ button.secondary{background:#344054}
 button.danger{background:#b42318}
 button:disabled{opacity:.5;cursor:not-allowed}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-.actions button{width:auto;flex:1}
 .tabs{display:flex;gap:8px;overflow:auto;margin:12px 0}
 .tabs button{white-space:nowrap;width:auto;background:#e4e7ec;color:#344054}
 .tabs button.active{background:#101828;color:white}
@@ -33,7 +35,7 @@ th{color:#667085}
 .scroll{overflow:auto}
 .stat{font-size:24px;font-weight:800;margin-top:5px}
 .hidden{display:none!important}
-.notice{background:#fffaeb;border:1px solid #fedf89;padding:12px;border-radius:10px;font-size:13px;line-height:1.5}
+.notice{background:#fffaeb;border:1px solid #fedf89;padding:12px;border-radius:10px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .ok{color:#067647}
 .err{color:#b42318}
 .small{font-size:12px}
@@ -190,9 +192,8 @@ const td=v=>{let e=document.createElement('td');e.textContent=v;tr.appendChild(e
 td(c.type);
 td(money(c.value));
 td(c.serial);
+td(c.status==='available'?'••••••••':(c.code||''));
 td(c.status==='sold'?'Đã bán':'Còn hàng');
-const codeCell=tr.children[3];
-codeCell.textContent=c.status==='available'?'••••••••':(c.code||'');
 const act=td('');
 if(c.status==='available'){
 let b=document.createElement('button');
@@ -336,7 +337,7 @@ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==
 <script>
 if("serviceWorker" in navigator){
 window.addEventListener("load",()=>{
-navigator.serviceWorker.register("sw.js")
+navigator.serviceWorker.register("/kho-the-game/sw.js")
 .catch(error=>console.error("SW registration failed:",error));
 });
 }
