@@ -13,10 +13,11 @@
 <style>
 :root{font-family:Arial,sans-serif;color:#172033;background:#f3f5f9}
 *{box-sizing:border-box}
-body{margin:0;padding:18px}
+body{margin:0;padding:14px}
 .wrap{max-width:980px;margin:auto}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-h1{margin:0;font-size:25px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{margin:0;font-size:24px}
+h3{margin-top:0}
 .muted{color:#667085;font-size:13px}
 .card{background:white;border:1px solid #e4e7ec;border-radius:15px;padding:16px;margin:12px 0;box-shadow:0 3px 12px #1018280a}
 input,select,button,textarea{font:inherit;border-radius:9px;padding:11px;border:1px solid #d0d5dd;width:100%;min-width:0}
@@ -24,11 +25,14 @@ textarea{resize:vertical}
 button{background:#d92d20;color:white;border:0;font-weight:700;cursor:pointer}
 button.secondary{background:#344054}
 button.danger{background:#b42318}
-button:disabled{opacity:.5;cursor:not-allowed}
+button:disabled{opacity:.5}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tabs{display:flex;gap:8px;overflow:auto;margin:12px 0}
-.tabs button{white-space:nowrap;width:auto;background:#e4e7ec;color:#344054}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0 8px}
+.tabs button{padding:12px 4px;font-size:13px;background:#e4e7ec;color:#344054}
 .tabs button.active{background:#101828;color:white}
+.subtabs{display:flex;gap:7px;overflow-x:auto;padding:5px 0 10px}
+.subtabs button{white-space:nowrap;width:auto;background:white;color:#344054;border:1px solid #d0d5dd}
+.subtabs button.active{background:#fee4e2;color:#b42318;border-color:#fda29b}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #eaecf0;vertical-align:top}
 th{color:#667085}
@@ -40,12 +44,19 @@ th{color:#667085}
 .err{color:#b42318}
 .small{font-size:12px}
 .pinbox{max-width:380px;margin:12vh auto}
-@media(max-width:600px){.grid{grid-template-columns:1fr}body{padding:12px}table{min-width:650px}}
+.home-title{font-size:17px;font-weight:700;margin-bottom:10px}
+@media(max-width:600px){
+.grid{grid-template-columns:1fr}
+body{padding:10px}
+table{min-width:650px}
+.tabs button{font-size:12px}
+}
 </style>
 </head>
 
 <body>
 <div class="wrap">
+
 <header>
 <div>
 <h1>🃏 Kho thẻ game</h1>
@@ -81,19 +92,62 @@ th{color:#667085}
 </section>
 
 <main id="app" class="hidden">
+
 <div class="notice" id="uidBox">Đang lấy UID...</div>
 
+<!-- MENU CHÍNH -->
 <div class="tabs">
-<button class="active" data-tab="inventory">Kho thẻ</button>
-<button data-tab="add">Nhập thẻ</button>
-<button data-tab="accounts">Kho acc</button>
-<button data-tab="addAccount">Nhập acc</button>
-<button data-tab="history">Lịch sử bán</button>
-<button data-tab="stats">Thống kê</button>
+<button class="active" data-menu="home">🏠 Trang chủ</button>
+<button data-menu="stock">📦 Kho hàng</button>
+<button data-menu="add">➕ Nhập hàng</button>
+<button data-menu="history">📜 Lịch sử</button>
 </div>
 
-<section id="inventory" class="tab card">
-<h3>Kho thẻ</h3>
+<!-- MENU CON -->
+<div id="sub-stock" class="subtabs hidden">
+<button class="active" data-tab="inventory">Kho thẻ</button>
+<button data-tab="accounts">Kho acc</button>
+</div>
+
+<div id="sub-add" class="subtabs hidden">
+<button class="active" data-tab="add">Nhập thẻ</button>
+<button data-tab="addAccount">Nhập acc</button>
+</div>
+
+<!-- TRANG CHỦ -->
+<section id="stats" class="tab card">
+<div class="home-title">📊 Tổng quan cửa hàng</div>
+<div class="grid">
+<div class="card">
+<div class="muted">Thẻ còn kho</div>
+<div class="stat" id="countStock">0</div>
+</div>
+<div class="card">
+<div class="muted">Thẻ đã bán</div>
+<div class="stat" id="countSold">0</div>
+</div>
+<div class="card">
+<div class="muted">Acc còn kho</div>
+<div class="stat" id="countAccStock">0</div>
+</div>
+<div class="card">
+<div class="muted">Acc đã bán</div>
+<div class="stat" id="countAccSold">0</div>
+</div>
+<div class="card">
+<div class="muted">Doanh thu thẻ</div>
+<div class="stat" id="totalSold">0đ</div>
+</div>
+<div class="card">
+<div class="muted">Doanh thu acc</div>
+<div class="stat" id="totalAccSold">0đ</div>
+</div>
+</div>
+</section>
+
+<!-- KHO THẺ -->
+<section id="inventory" class="tab card hidden">
+<h3>📦 Kho thẻ</h3>
 <div class="grid">
 <input id="search" placeholder="Tìm mã thẻ / serial / loại thẻ">
 <select id="filter">
@@ -104,17 +158,25 @@ th{color:#667085}
 </div>
 <div class="scroll">
 <table>
-<thead><tr><th>Loại</th><th>Mệnh giá</th><th>Serial</th><th>Mã nạp</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+<thead>
+<tr><th>Loại</th><th>Mệnh giá</th><th>Serial</th><th>Mã nạp</th><th>Trạng thái</th><th>Thao tác</th></tr>
+</thead>
 <tbody id="cardsBody"></tbody>
 </table>
 </div>
 </section>
 
+<!-- NHẬP THẺ -->
 <section id="add" class="tab card hidden">
-<h3>Nhập thẻ mới</h3>
+<h3>➕ Nhập thẻ mới</h3>
 <div class="grid">
 <select id="type">
-<option>VinaPhone</option><option>Viettel</option><option>Mobifone</option><option>Garena</option><option>Roblox</option><option>Khác</option>
+<option>VinaPhone</option>
+<option>Viettel</option>
+<option>Mobifone</option>
+<option>Garena</option>
+<option>Roblox</option>
+<option>Khác</option>
 </select>
 <select id="value">
 <option value="10000">10.000đ</option>
@@ -132,8 +194,9 @@ th{color:#667085}
 <div id="addMsg" class="small"></div>
 </section>
 
+<!-- KHO ACC -->
 <section id="accounts" class="tab card hidden">
-<h3>Kho acc</h3>
+<h3>🎮 Kho acc</h3>
 <div class="grid">
 <input id="accountSearch" placeholder="Tìm tên acc / game">
 <select id="accountFilter">
@@ -144,14 +207,17 @@ th{color:#667085}
 </div>
 <div class="scroll">
 <table>
-<thead><tr><th>Game</th><th>Tên acc</th><th>Giá</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+<thead>
+<tr><th>Game</th><th>Tên acc</th><th>Giá</th><th>Trạng thái</th><th>Thao tác</th></tr>
+</thead>
 <tbody id="accountsBody"></tbody>
 </table>
 </div>
 </section>
 
+<!-- NHẬP ACC -->
 <section id="addAccount" class="tab card hidden">
-<h3>Nhập acc mới</h3>
+<h3>➕ Nhập acc mới</h3>
 <div class="grid">
 <select id="game">
 <option>Liên Quân</option>
@@ -168,34 +234,29 @@ th{color:#667085}
 <div id="accountMsg" class="small"></div>
 </section>
 
+<!-- LỊCH SỬ -->
 <section id="history" class="tab card hidden">
-<h3>Lịch sử bán thẻ</h3>
+<h3>📜 Lịch sử bán thẻ</h3>
 <div class="scroll">
 <table>
-<thead><tr><th>Thời gian</th><th>Loại</th><th>Mệnh giá</th><th>Serial</th><th>Ghi chú</th></tr></thead>
+<thead>
+<tr><th>Thời gian</th><th>Loại</th><th>Mệnh giá</th><th>Serial</th><th>Ghi chú</th></tr>
+</thead>
 <tbody id="salesBody"></tbody>
 </table>
 </div>
-<h3 style="margin-top:25px">Lịch sử bán acc</h3>
+
+<h3 style="margin-top:25px">📜 Lịch sử bán acc</h3>
 <div class="scroll">
 <table>
-<thead><tr><th>Thời gian</th><th>Game</th><th>Tên acc</th><th>Giá</th><th>Thông tin</th></tr></thead>
+<thead>
+<tr><th>Thời gian</th><th>Game</th><th>Tên acc</th><th>Giá</th><th>Thông tin</th></tr>
+</thead>
 <tbody id="accountSalesBody"></tbody>
 </table>
 </div>
 </section>
 
-<section id="stats" class="tab card hidden">
-<h3>Thống kê</h3>
-<div class="grid">
-<div class="card"><div class="muted">Thẻ còn kho</div><div class="stat" id="countStock">0</div></div>
-<div class="card"><div class="muted">Thẻ đã bán</div><div class="stat" id="countSold">0</div></div>
-<div class="card"><div class="muted">Acc còn kho</div><div class="stat" id="countAccStock">0</div></div>
-<div class="card"><div class="muted">Acc đã bán</div><div class="stat" id="countAccSold">0</div></div>
-<div class="card"><div class="muted">Tổng doanh thu thẻ</div><div class="stat" id="totalSold">0đ</div></div>
-<div class="card"><div class="muted">Tổng doanh thu acc</div><div class="stat" id="totalAccSold">0đ</div></div>
-</div>
-</section>
 </main>
 </div>
 
@@ -208,8 +269,14 @@ const $=id=>document.getElementById(id);
 let db,auth,uid,cards={},sales={},accounts={},accountSales={};
 const cfgKeys=['apiKey','authDomain','databaseURL','projectId','storageBucket','messagingSenderId','appId'];
 
-function money(n){return Number(n||0).toLocaleString('vi-VN')+'đ'}
-function msg(id,s,ok=false){$(id).textContent=s;$(id).className='small '+(ok?'ok':'err')}
+function money(n){
+return Number(n||0).toLocaleString('vi-VN')+'đ';
+}
+
+function msg(id,s,ok=false){
+$(id).textContent=s;
+$(id).className='small '+(ok?'ok':'err');
+}
 
 function showPin(create){
 $('setup').classList.add('hidden');
@@ -237,14 +304,20 @@ return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 
 function render(){
 const arr=Object.entries(cards).map(([id,c])=>({id,...c}));
-const q=$('search').value.toLowerCase(),f=$('filter').value;
+const q=$('search').value.toLowerCase();
+const f=$('filter').value;
 $('cardsBody').innerHTML='';
 
 arr.filter(c=>(f==='all'||c.status===f)&&[c.type,c.serial,c.code].join(' ').toLowerCase().includes(q))
 .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))
 .forEach(c=>{
 const tr=document.createElement('tr');
-const td=v=>{let e=document.createElement('td');e.textContent=v;tr.appendChild(e);return e};
+const td=v=>{
+let e=document.createElement('td');
+e.textContent=v;
+tr.appendChild(e);
+return e;
+};
 td(c.type);
 td(money(c.value));
 td(c.serial);
@@ -253,17 +326,18 @@ td(c.status==='sold'?'Đã bán':'Còn hàng');
 const act=td('');
 if(c.status==='available'){
 let b=document.createElement('button');
-b.textContent='Bán / hiện mã';
+b.textContent='Chốt đơn';
 b.onclick=()=>sell(c.id);
 act.appendChild(b);
 let d=document.createElement('button');
-d.textContent='Xóa';d.className='danger';d.style.marginTop='5px';
+d.textContent='Xóa';
+d.className='danger';
+d.style.marginTop='5px';
 d.onclick=()=>deleteCard(c.id);
 act.appendChild(d);
 }else act.textContent='Đã bán';
 $('cardsBody').appendChild(tr);
 });
-
 renderAccounts();
 renderHistory();
 renderStats();
@@ -274,11 +348,17 @@ const arr=Object.entries(accounts).map(([id,a])=>({id,...a}));
 const q=$('accountSearch').value.toLowerCase();
 const f=$('accountFilter').value;
 $('accountsBody').innerHTML='';
+
 arr.filter(a=>(f==='all'||a.status===f)&&[a.game,a.name].join(' ').toLowerCase().includes(q))
 .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))
 .forEach(a=>{
 const tr=document.createElement('tr');
-const td=v=>{let e=document.createElement('td');e.textContent=v;tr.appendChild(e);return e};
+const td=v=>{
+let e=document.createElement('td');
+e.textContent=v;
+tr.appendChild(e);
+return e;
+};
 td(a.game);
 td(a.name);
 td(money(a.price));
@@ -305,7 +385,9 @@ $('salesBody').innerHTML='';
 Object.values(sales).sort((a,b)=>(b.soldAt||0)-(a.soldAt||0)).forEach(s=>{
 let tr=document.createElement('tr');
 [new Date(s.soldAt).toLocaleString('vi-VN'),s.type,money(s.value),s.serial,s.note||''].forEach(v=>{
-let td=document.createElement('td');td.textContent=v;tr.appendChild(td);
+let td=document.createElement('td');
+td.textContent=v;
+tr.appendChild(td);
 });
 $('salesBody').appendChild(tr);
 });
@@ -314,14 +396,20 @@ $('accountSalesBody').innerHTML='';
 Object.values(accountSales).sort((a,b)=>(b.soldAt||0)-(a.soldAt||0)).forEach(s=>{
 let tr=document.createElement('tr');
 [new Date(s.soldAt).toLocaleString('vi-VN'),s.game,s.name,money(s.price),'Đã bán'].forEach(v=>{
-let td=document.createElement('td');td.textContent=v;tr.appendChild(td);
+let td=document.createElement('td');
+td.textContent=v;
+tr.appendChild(td);
 });
 $('accountSalesBody').appendChild(tr);
 });
 }
 
 function renderStats(){
-const cardArr=Object.values(cards),sold=Object.values(sales),accArr=Object.values(accounts),accSold=Object.values(accountSales);
+const cardArr=Object.values(cards);
+const sold=Object.values(sales);
+const accArr=Object.values(accounts);
+const accSold=Object.values(accountSales);
+
 $('countStock').textContent=cardArr.filter(c=>c.status==='available').length;
 $('countSold').textContent=cardArr.filter(c=>c.status==='sold').length;
 $('countAccStock').textContent=accArr.filter(a=>a.status==='available').length;
@@ -334,21 +422,29 @@ async function sell(id){
 const c=cards[id];
 if(!c||c.status!=='available')return alert('Thẻ này không còn trong kho.');
 if(!confirm(`Xác nhận bán ${c.type} ${money(c.value)}?\nMã nạp sẽ hiện sau khi bán.`))return;
-const saleId=db.ref('sales').push().key,now=Date.now();
+
+const saleId=db.ref('sales').push().key;
+const now=Date.now();
 const updates={};
 updates['cards/'+id+'/status']='sold';
 updates['cards/'+id+'/soldAt']=now;
-updates['sales/'+saleId]={cardId:id,type:c.type,value:c.value,serial:c.serial,code:c.code,soldAt:now,note:'Đã bán'};
+updates['sales/'+saleId]={
+cardId:id,type:c.type,value:c.value,
+serial:c.serial,code:c.code,soldAt:now,note:'Đã bán'
+};
+
 try{
 await db.ref().update(updates);
 alert('Mã nạp: '+c.code+'\nSerial: '+c.serial+'\nHãy gửi mã đúng cho khách.');
-}catch(e){alert('Không bán được: '+e.message)}
+}catch(e){
+alert('Không bán được: '+e.message);
+}
 }
 
 async function deleteCard(id){
 if(!confirm('Xóa thẻ này khỏi kho?'))return;
-try{await db.ref('cards/'+id).remove()}
-catch(e){alert(e.message)}
+try{await db.ref('cards/'+id).remove();}
+catch(e){alert(e.message);}
 }
 
 async function addAccount(){
@@ -358,19 +454,29 @@ const price=Number($('accPrice').value);
 const username=$('accUsername').value.trim();
 const password=$('accPassword').value;
 const info=$('accInfo').value.trim();
-if(!name||!price||!username||!password)return msg('accountMsg','Nhập đủ tên acc, giá, tên đăng nhập và mật khẩu.');
+
+if(!name||!price||!username||!password)
+return msg('accountMsg','Nhập đủ tên acc, giá, tên đăng nhập và mật khẩu.');
+
 try{
-await db.ref('accounts').push({game,name,price,username,password,info,status:'available',createdAt:Date.now()});
+await db.ref('accounts').push({
+game,name,price,username,password,info,
+status:'available',createdAt:Date.now()
+});
 ['accName','accPrice','accUsername','accPassword','accInfo'].forEach(id=>$(id).value='');
 msg('accountMsg','Đã lưu acc vào kho.',true);
-}catch(e){msg('accountMsg','Lỗi: '+e.message)}
+}catch(e){
+msg('accountMsg','Lỗi: '+e.message);
+}
 }
 
 async function sellAccount(id){
 const a=accounts[id];
 if(!a||a.status!=='available')return alert('Acc này không còn trong kho.');
 if(!confirm(`Xác nhận chốt đơn ${a.game}: ${a.name} giá ${money(a.price)}?\nChỉ xác nhận sau khi đã nhận tiền.`))return;
-const saleId=db.ref('accountSales').push().key,now=Date.now();
+
+const saleId=db.ref('accountSales').push().key;
+const now=Date.now();
 const updates={};
 updates['accounts/'+id+'/status']='sold';
 updates['accounts/'+id+'/soldAt']=now;
@@ -378,16 +484,19 @@ updates['accountSales/'+saleId]={
 accountId:id,game:a.game,name:a.name,price:a.price,
 username:a.username,password:a.password,info:a.info||'',soldAt:now
 };
+
 try{
 await db.ref().update(updates);
 alert('ACC ĐÃ BÁN\nTên đăng nhập: '+a.username+'\nMật khẩu: '+a.password+'\nThông tin: '+(a.info||'Không có'));
-}catch(e){alert('Không chốt được: '+e.message)}
+}catch(e){
+alert('Không chốt được: '+e.message);
+}
 }
 
 async function deleteAccount(id){
 if(!confirm('Xóa acc này khỏi kho?'))return;
-try{await db.ref('accounts/'+id).remove()}
-catch(e){alert(e.message)}
+try{await db.ref('accounts/'+id).remove();}
+catch(e){alert(e.message);}
 }
 
 async function connect(config){
@@ -410,7 +519,8 @@ msg('setupMsg','Lỗi kết nối: '+e.message);
 $('connect').onclick=()=>{
 const c={};
 cfgKeys.forEach(k=>c[k]=$(k).value.trim());
-if(cfgKeys.slice(0,4).some(k=>!c[k]))return msg('setupMsg','Hãy điền apiKey, authDomain, databaseURL và projectId.');
+if(cfgKeys.slice(0,4).some(k=>!c[k]))
+return msg('setupMsg','Hãy điền apiKey, authDomain, databaseURL và projectId.');
 localStorage.setItem('store_firebase_config',JSON.stringify(c));
 connect(c);
 };
@@ -428,22 +538,29 @@ $('pinGo').onclick=async()=>{
 const p=$('pin').value;
 if(!/^\d{8}$/.test(p))return msg('pinMsg','PIN phải gồm đúng 8 chữ số.');
 const h=await hash(p);
+
 if($('pinGo').dataset.create==='1'){
 if(p!==$('pin2').value)return msg('pinMsg','Hai lần nhập PIN chưa khớp.');
 localStorage.setItem('store_pin_hash',h);
 openApp();
-}else if(h===localStorage.getItem('store_pin_hash'))openApp();
-else msg('pinMsg','PIN không đúng.');
+}else if(h===localStorage.getItem('store_pin_hash')){
+openApp();
+}else{
+msg('pinMsg','PIN không đúng.');
+}
 };
 
 function openApp(){
 $('pinScreen').classList.add('hidden');
 $('app').classList.remove('hidden');
 $('logout').classList.remove('hidden');
-db.ref('cards').on('value',s=>{cards=s.val()||{};render()});
-db.ref('sales').on('value',s=>{sales=s.val()||{};render()});
-db.ref('accounts').on('value',s=>{accounts=s.val()||{};render()});
-db.ref('accountSales').on('value',s=>{accountSales=s.val()||{};render()});
+
+db.ref('cards').on('value',s=>{cards=s.val()||{};render();});
+db.ref('sales').on('value',s=>{sales=s.val()||{};render();});
+db.ref('accounts').on('value',s=>{accounts=s.val()||{};render();});
+db.ref('accountSales').on('value',s=>{accountSales=s.val()||{};render();});
+
+showMenu('home');
 }
 
 $('logout').onclick=()=>{
@@ -458,13 +575,21 @@ const type=$('type').value;
 const value=Number($('value').value);
 const serial=$('serial').value.trim();
 const code=$('code').value.trim();
+
 if(!serial||!code)return msg('addMsg','Nhập đủ serial và mã nạp.');
-if(Object.values(cards).some(c=>c.serial===serial))return msg('addMsg','Serial này đã có trong kho.');
+if(Object.values(cards).some(c=>c.serial===serial))
+return msg('addMsg','Serial này đã có trong kho.');
+
 try{
-await db.ref('cards').push({type,value,serial,code,status:'available',createdAt:Date.now()});
-$('serial').value='';$('code').value='';
+await db.ref('cards').push({
+type,value,serial,code,status:'available',createdAt:Date.now()
+});
+$('serial').value='';
+$('code').value='';
 msg('addMsg','Đã lưu thẻ vào Firebase.',true);
-}catch(e){msg('addMsg','Lỗi: '+e.message)}
+}catch(e){
+msg('addMsg','Lỗi: '+e.message);
+}
 };
 
 $('addAccountBtn').onclick=addAccount;
@@ -473,9 +598,35 @@ $('filter').onchange=render;
 $('accountSearch').oninput=renderAccounts;
 $('accountFilter').onchange=renderAccounts;
 
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
-document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
-document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('hidden',x.id!==b.dataset.tab));
+function showTab(id){
+document.querySelectorAll('.tab').forEach(x=>{
+x.classList.toggle('hidden',x.id!==id);
+});
+document.querySelectorAll('[data-tab]').forEach(x=>{
+x.classList.toggle('active',x.dataset.tab===id);
+});
+}
+
+function showMenu(menu){
+document.querySelectorAll('[data-menu]').forEach(x=>{
+x.classList.toggle('active',x.dataset.menu===menu);
+});
+
+$('sub-stock').classList.toggle('hidden',menu!=='stock');
+$('sub-add').classList.toggle('hidden',menu!=='add');
+
+if(menu==='home')showTab('stats');
+if(menu==='stock')showTab('inventory');
+if(menu==='add')showTab('add');
+if(menu==='history')showTab('history');
+}
+
+document.querySelectorAll('[data-menu]').forEach(b=>{
+b.onclick=()=>showMenu(b.dataset.menu);
+});
+
+document.querySelectorAll('[data-tab]').forEach(b=>{
+b.onclick=()=>showTab(b.dataset.tab);
 });
 </script>
 
@@ -487,5 +638,6 @@ navigator.serviceWorker.register("/kho-the-game/sw.js")
 });
 }
 </script>
+
 </body>
 </html>
